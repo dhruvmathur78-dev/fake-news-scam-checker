@@ -1,0 +1,7 @@
+# Secrets — never commit keys. GROQ_API_KEY belongs in host settings only.
+.env
+.env.*
+*.key
+__pycache__/
+node_modules/
+.DS_Store
