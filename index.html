@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fake News / Scam Message Checker</title>
+<meta name="description" content="Paste a WhatsApp forward, job email, SMS or link and get a Safe / Suspicious / Scam verdict with red flags in English, Hinglish or Hindi.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="hero">
+  <div class="hero-inner">
+    <div class="shield" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="34" height="34" fill="none"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3z" fill="#ffffff" opacity="0.18"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3z" stroke="#fff" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4L15.7 9.6" stroke="#ffd166" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div>
+      <h1 id="appTitle">Fake News / Scam Message Checker</h1>
+      <p id="tagline"></p>
+    </div>
+  </div>
+  <div class="lang-row" role="group" aria-label="Language">
+    <button type="button" class="lang-btn" data-lang="en">English</button>
+    <button type="button" class="lang-btn" data-lang="hinglish">Hinglish</button>
+    <button type="button" class="lang-btn" data-lang="hi">हिन्दी</button>
+    <span id="modeBadge" class="mode-badge"></span>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <label for="msgInput" id="pasteLabel" class="field-label"></label>
+    <textarea id="msgInput" rows="7" maxlength="30000"></textarea>
+    <div class="row between">
+      <span id="charCount" class="muted"></span>
+      <span id="sensitiveWarn" class="warn" hidden></span>
+    </div>
+    <p id="inputWarn" class="warn" hidden></p>
+
+    <p class="field-label" id="samplesLabel"></p>
+    <div id="samples" class="chips"></div>
+
+    <p class="field-label" id="screenshotLabel"></p>
+    <div class="row">
+      <label class="btn secondary" for="ocrFile" id="screenshotBtn"></label>
+      <input type="file" id="ocrFile" accept="image/*" hidden>
+      <span id="ocrStatus" class="muted"></span>
+    </div>
+
+    <div class="row actions">
+      <button type="button" id="checkBtn" class="btn primary big"></button>
+      <button type="button" id="clearBtn" class="btn secondary"></button>
+    </div>
+    <p class="muted small" id="neverAsk"></p>
+  </section>
+
+  <section class="card" id="resultCard" hidden>
+    <div id="resultBody"></div>
+    <div class="row actions">
+      <button type="button" id="aiBtn" class="btn secondary"></button>
+      <button type="button" id="reportBtn" class="btn secondary"></button>
+      <button type="button" id="reportTxtBtn" class="btn secondary"></button>
+    </div>
+    <p class="muted small" id="aiNote"></p>
+    <div id="aiBox" hidden></div>
+  </section>
+
+  <section class="card">
+    <div class="row between">
+      <h2 id="historyTitle"></h2>
+      <button type="button" id="historyClear" class="btn secondary small-btn"></button>
+    </div>
+    <div id="historyList"></div>
+  </section>
+
+  <footer class="muted small">
+    <p id="guidance"></p>
+    <p id="helpline"></p>
+  </footer>
+</main>
+
+<section id="printReport" aria-hidden="true"></section>
+
+<script src="checker.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
