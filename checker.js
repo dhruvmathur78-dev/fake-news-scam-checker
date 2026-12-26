@@ -282,8 +282,8 @@
   // ---- Red-flag signals: transparent rules, each with a plain explanation ----
   var FLAGS = [
     {
-      id: 'otpAsk', weight: 35,
-      patterns: [/\botp\b[^.]{0,40}\b(batao|bata|bhejo|share|tell|send|do|de do|boliye|batayein)\b/i, /\b(share|tell|send|batao|bhejo)\b[^.]{0,30}\b(otp|pin|cvv|password)\b/i, /(otp|पासवर्ड|पिन)\s*(बताओ|बताएं|भेजो|भेजें|शेयर)/i, /\b(pin|cvv|password)\s*(batao|bhejo|share karo|send karo)\b/i],
+      id: 'otpAsk', weight: 45,
+      patterns: [/\b(otp|pin|cvv|password)\b[^.]{0,40}\b(batao|bata|bhejo|bhej|share|tell|send|do|dedo|de do|boliye|batayein|chahiye|mang raha|maang raha)\b/i, /\b(share|tell|send|batao|bhejo|give me|need your|mujhe)\b[^.]{0,30}\b(otp|pin|cvv|password)\b/i, /(otp|ओटीपी|पासवर्ड|पिन)\s*(बताओ|बताएं|भेजो|भेजें|शेयर|दो|दे दो|चाहिए)/i, /\b(pin|cvv|password)\s*(number\s*)?(batao|bhejo|do|dedo|chahiye|share karo|send karo)\b/i, /\b(cvv|pin)\s+number\s+(do|batao|bhejo)\b/i],
       title: { en: 'Asks for OTP / PIN / password', hinglish: 'OTP / PIN / password mang raha hai', hi: 'OTP / PIN / पासवर्ड मांग रहा है' },
       desc: { en: 'No bank, company or government officer ever needs your OTP, PIN, CVV or password. Sharing it gives full control of your account.', hinglish: 'Koi bank, company ya sarkari officer aapka OTP, PIN, CVV ya password kabhi nahi mangta. Share karte hi account ka poora control chala jata hai.', hi: 'कोई बैंक, कंपनी या सरकारी अधिकारी आपका OTP, PIN, CVV या पासवर्ड कभी नहीं मांगता। साझा करते ही खाते का पूरा नियंत्रण चला जाता है।' }
     },
@@ -319,7 +319,7 @@
     },
     {
       id: 'impersonation', weight: 15,
-      patterns: [/\b(bank|branch|customer care|rbi|police|income tax|customs?|courier)\s*(se|from)\s*(bol|calling|baat)\b/i, /\b(main|mein|hum)\b[^.]{0,30}\b(bank|rbi|police|customer care)\b[^.]{0,20}\b(se|from)\b/i, /\bcalling from (the )?(bank|rbi|police|customer care)\b/i, /(बैंक|पुलिस|कस्टमर केयर)\s*से\s*(बोल|बात)/, /\bbank manager\b[^.]{0,30}\b(bol|baat|speaking)\b/i],
+      patterns: [/\b(bank|branch|customer care|rbi|police|income tax|customs?|courier|sbi|hdfc|icici|axis|pnb|kotak|paytm|phonepe)\s*(bank\s*)?(se|from)\s*(bol|calling|baat|hu|hoon|call)\b/i, /\b(main|mein|me|hum|i am|i'm)\b[^.]{0,30}\b(bank|rbi|police|customer care|sbi|hdfc|icici|axis|pnb|kotak)\b[^.]{0,20}\b(se|from)\b/i, /\b(calling|call kar raha|call kar rahe)\b[^.]{0,30}\b(bank|sbi|hdfc|icici|axis|pnb|rbi|police)\b/i, /\bfrom (sbi|hdfc|icici|axis|pnb|kotak|the bank)\b/i, /(बैंक|पुलिस|कस्टमर केयर|sbi)\s*से\s*(बोल|बात|हूँ|हूं|हु)/i, /\bbank manager\b[^.]{0,30}\b(bol|baat|speaking|hu|hoon)\b/i],
       title: { en: 'Claims to be bank / police / official', hinglish: 'Khud ko bank / police / officer bata raha hai', hi: 'खुद को बैंक / पुलिस / अधिकारी बता रहा है' },
       desc: { en: 'Anyone can claim any identity on chat/call. Verify by calling the official number yourself — never trust the number that contacted you.', hinglish: 'Chat/call par koi bhi koi bhi pehchan bata sakta hai. Official number par khud call karke verify karo — jis number se message aaya uspar bharosa mat karo.', hi: 'चैट/कॉल पर कोई भी कोई भी पहचान बता सकता है। आधिकारिक नंबर पर स्वयं कॉल करके सत्यापित करें — जिस नंबर से मैसेज आया उस पर भरोसा न करें।' }
     },
@@ -512,7 +512,8 @@
     var lower = text.toLowerCase();
 
     // Legit safety warning ("never share your OTP") suppresses otpAsk.
-    var hasSafetyWarning = /(never share|do not share|don't share|share na karein|kisi ko na batayein|kisi ke saath share na|किसी के साथ साझा न|किसी को न बताएं)/i.test(text);
+    var hasSafetyWarning = /(never share|do not share|don't share|share na karein|otp kisi ko mat|otp mat batao|otp mat bhejo|bank kabhi[^.]{0,30}otp[^.]{0,20}nahi mangta|never asks? for (your )?otp|किसी के साथ साझा न|किसी को न बताएं|otp किसी को मत)/i.test(text)
+      && !/\b(mujhe|muje|humein|hamein)\b[^.]{0,30}\b(otp|pin|cvv|password)\b/i.test(text);
 
     var flags = [];
     FLAGS.forEach(function (flag) {
@@ -542,6 +543,10 @@
     var score = flags.reduce(function (s, f) { return s + f.weight; }, 0);
     score += Math.min(linkRisk, 30);
     if (cat.category !== 'unknown' && cat.hits >= 2 && flags.length >= 2) score += 8; // strong category + multiple flags
+    // OTP ask + claiming to be the bank/official is a textbook scam on its own.
+    var flagIds = flags.map(function (f) { return f.id; });
+    if (flagIds.indexOf('otpAsk') !== -1 && flagIds.indexOf('impersonation') !== -1) score += 30;
+    else if (flagIds.indexOf('otpAsk') !== -1 && cat.category === 'bank') score += 20;
     if (hasSafetyWarning) score -= 10;
     // A bare link with serious link flags is risky even with no text flags.
     score = Math.max(0, Math.min(100, Math.round(score)));

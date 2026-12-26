@@ -151,5 +151,23 @@ test('score always within 0..100', () => {
   assert.ok(r.score >= 0 && r.score <= 100);
 });
 
+// --- Regression: Dhruv's exact example, 2026-12-26 ---
+test('OTP ask + bank impersonation is scam (Dhruv example)', () => {
+  for (const m of ['mujhe otp do me sbi se hu', 'मुझे OTP दो मैं SBI से हूँ', 'share your otp I am from SBI', 'kisi ko mat batao, mujhe otp do me sbi se hu']) {
+    const r = C.analyze(m, 'hinglish');
+    assert.strictEqual(r.verdict, 'scam', m + ' => ' + r.verdict + ' ' + r.score);
+    assert.ok(r.flags.some(f => f.id === 'otpAsk'));
+  }
+});
+test('OTP ask variants are at least suspicious', () => {
+  for (const m of ['mujhe otp chahiye', 'otp dedo', 'cvv number do', 'apna pin batao']) {
+    assert.ok(C.analyze(m, 'hinglish').score >= 30, m);
+  }
+});
+test('genuine OTP safety warning stays safe', () => {
+  assert.strictEqual(C.analyze('Your OTP is 482913. Never share your OTP with anyone. -SBI', 'en').verdict, 'safe');
+  assert.strictEqual(C.analyze('otp mat batao kisi ko, bank kabhi otp nahi mangta', 'hinglish').verdict, 'safe');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
