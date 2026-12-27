@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fake News / Scam Message Checker</title>
-<meta name="description" content="Paste a WhatsApp forward, job email, SMS or link and get a Safe / Suspicious / Scam verdict with red flags in English, Hinglish or Hindi.">
+<meta name="description" content="Paste a WhatsApp forward, job email, SMS, link or news claim and get a Safe / Suspicious / Scam verdict, or a source-checked Sach/Jhuth percentage, in English, Hinglish or Hindi.">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -27,7 +27,12 @@
 </header>
 
 <main>
-  <section class="card">
+  <nav class="tabs" role="tablist" aria-label="Checker mode">
+    <button type="button" id="tabScam" class="tab active" role="tab" aria-selected="true"></button>
+    <button type="button" id="tabNews" class="tab" role="tab" aria-selected="false"></button>
+  </nav>
+
+  <section class="card" id="scamSection">
     <label for="msgInput" id="pasteLabel" class="field-label"></label>
     <textarea id="msgInput" rows="7" maxlength="30000"></textarea>
     <div class="row between">
@@ -51,6 +56,35 @@
       <button type="button" id="clearBtn" class="btn secondary"></button>
     </div>
     <p class="muted small" id="neverAsk"></p>
+  </section>
+
+
+  <section class="card" id="newsSection" hidden>
+    <h2 id="newsTitle"></h2>
+    <label for="newsInput" id="newsPasteLabel" class="field-label"></label>
+    <textarea id="newsInput" rows="6" maxlength="30000"></textarea>
+    <div class="row between">
+      <span id="newsCharCount" class="muted"></span>
+      <span id="newsSensitiveWarn" class="warn" hidden></span>
+    </div>
+    <p id="newsInputWarn" class="warn" hidden></p>
+    <p class="field-label" id="newsSamplesLabel"></p>
+    <div id="newsSamples" class="chips"></div>
+    <p class="field-label" id="newsScreenshotLabel"></p>
+    <div class="row">
+      <label class="btn secondary" for="newsOcrFile" id="newsScreenshotBtn"></label>
+      <input type="file" id="newsOcrFile" accept="image/*" hidden>
+      <span id="newsOcrStatus" class="muted"></span>
+    </div>
+    <p class="muted small" id="newsScreenshotNote"></p>
+    <div class="row actions">
+      <button type="button" id="newsCheckBtn" class="btn primary big"></button>
+      <button type="button" id="newsClearBtn" class="btn secondary"></button>
+    </div>
+  </section>
+
+  <section class="card" id="newsResultCard" hidden>
+    <div id="newsResultBody"></div>
   </section>
 
   <section class="card" id="resultCard" hidden>
@@ -81,6 +115,7 @@
 <section id="printReport" aria-hidden="true"></section>
 
 <script src="checker.js"></script>
+<script src="news-checker.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

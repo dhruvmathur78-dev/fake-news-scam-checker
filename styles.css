@@ -72,3 +72,24 @@ footer{padding:0 6px}
   .hero,main{display:none !important}
   #printReport{display:block;font-family:Georgia,serif;color:#000;padding:24px;white-space:pre-wrap;font-size:12pt;line-height:1.6}
 }
+
+/* Update 5: mode tabs + news Sach/Jhuth result */
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab{flex:1;min-width:160px;border:1.5px solid var(--navy);background:#fff;color:var(--navy);border-radius:999px;padding:12px 16px;font:inherit;font-weight:800;cursor:pointer}
+.tab.active{background:var(--navy);color:#fff}
+.demo-banner{border:2px dashed var(--susp);background:var(--susp-bg);color:#6b4400;border-radius:12px;padding:12px 14px;font-weight:700;margin-bottom:14px}
+.pct-grid{display:grid;gap:12px;margin:14px 0}
+@media (min-width:640px){.pct-grid{grid-template-columns:1fr 1fr}}
+.pct-box{border-radius:14px;padding:16px}
+.pct-box.true{background:var(--safe-bg);border:1.5px solid var(--safe)}
+.pct-box.false{background:var(--scam-bg);border:1.5px solid var(--scam)}
+.pct-num{font-size:2.2rem;font-weight:800;line-height:1.1}
+.pct-box.true .pct-num{color:var(--safe)} .pct-box.false .pct-num{color:var(--scam)}
+.pct-bar{height:12px;background:#fff;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin-top:10px}
+.pct-fill{height:100%;border-radius:999px}
+.fill-true{background:var(--safe)} .fill-false{background:var(--scam)}
+.not-verified{border:1.5px solid var(--susp);background:var(--susp-bg);border-radius:14px;padding:16px}
+.not-verified .v-label{font-size:1.25rem;font-weight:800;color:var(--susp)}
+.claim-box{border-left:4px solid var(--navy);background:#f4f8ff;border-radius:0 10px 10px 0;padding:10px 12px;margin:8px 0;word-break:break-word}
+.source-item{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;word-break:break-word}
+.source-item a{color:var(--navy);font-weight:700}

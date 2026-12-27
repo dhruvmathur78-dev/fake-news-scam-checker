@@ -14,7 +14,7 @@ Free / no-card. No API key needed for the core checker.
 > **1930** (National Cyber Crime Helpline, India) and report at
 > **cybercrime.gov.in**.
 
-## Features (Updates 1–4)
+## Features (Updates 1–5)
 
 **Update 1 — Rule-based checker (no key)**
 - Transparent scoring rules: OTP/PIN asks, advance fees, threats
@@ -57,6 +57,29 @@ Free / no-card. No API key needed for the core checker.
 - Mobile-first responsive UI, language toggle, XSS-safe rendering
   (user text via `textContent` only).
 
+**Update 5 — News Sach/Jhuth Checker (source-checked %)**
+- Mode tabs: **Scam Message Check** | **News Sach/Jhuth Check**.
+- Paste news text/link or upload an Instagram/Facebook screenshot (OCR text,
+  editable before checking). Result: **Sach hone ke chances X%** and
+  **Jhuth hone ke chances Y%**, reasons for both sides, and the source list
+  (publisher + date + link). Percentage = evidence confidence from sources,
+  not a guarantee of absolute truth.
+- Scoring core (`news-checker.js`, transparent + tested): published
+  fact-check verdicts weigh most, then official confirm/deny, then how many
+  independent trusted outlets report the same facts; only-social-media,
+  date/place mismatch and sensational/no-source/forward patterns count
+  against. Thin evidence => **"Abhi verify nahi hua"** with NO invented %.
+- Backend `POST /api/news-check` (keys in server environment only):
+  `GOOGLE_FACTCHECK_API_KEY` (Google Fact Check Tools API — published
+  fact-checks), `TAVILY_API_KEY` (web/news search, free 1,000 credits/month),
+  `GROQ_API_KEY` (claim extraction + cited explanation). All free/no-card;
+  the owner enters them last in the host's settings. Without keys the news
+  mode shows pattern signals labelled NOT source-verified, plus clearly
+  labelled **demo samples** showing how a source-checked result looks.
+- Screenshot limit: only the OCR text/claim is checked; reverse image
+  search (where a photo first came from) is not done. The server never
+  fetches user-pasted URLs (SSRF-safe); search APIs do the searching.
+
 ## Architecture
 
 ```
@@ -64,13 +87,17 @@ index.html   page structure
 styles.css   mobile-first styling + print report styles
 checker.js   pure core logic (rules, categories, link checks, redaction,
              i18n, samples, report text) — runs in browser AND Node tests
-app.js       UI wiring, OCR, history, report, optional AI call
-server.py    optional stdlib backend: static files + /api/ai-explain + /api/health
-tests/       Node test suite for checker.js (31 tests)
+news-checker.js  Update 5 evidence-scoring core (Sach/Jhuth %) — browser + Node
+app.js       UI wiring (mode tabs), OCR, history, report, optional AI/news calls
+server.py    optional stdlib backend: static files + /api/ai-explain +
+             /api/news-check + /api/health
+tests/       Node test suites: checker.test.js (34) + news-checker.test.js (11)
 ```
 
 The frontend works fully standalone (`file://` or GitHub Pages) without the
-backend. The backend is only needed for AI mode.
+backend: scam mode fully, news mode with pattern signals + labelled demo
+samples. The backend (with keys) is needed for AI mode and real
+source-checked news percentages.
 
 ## Run locally
 
@@ -93,26 +120,32 @@ Tests:
 
 ```bash
 node tests/checker.test.js
+node tests/news-checker.test.js
 ```
 
 ## Deployment options (free / no-card)
 
 1. **GitHub Pages (static, simplest):** publish `index.html`, `styles.css`,
-   `checker.js`, `app.js`. Rule-based mode + link checks + OCR + history +
-   report all work. AI button shows the graceful fallback message.
-2. **Railway / similar (backend, AI mode):** run `python3 server.py`, set
-   `GROQ_API_KEY` in the host's Variables/settings (entered by the owner,
+   `checker.js`, `news-checker.js`, `app.js`. Scam mode + link checks + OCR +
+   history + report all work; news mode shows pattern signals + demo samples
+   and "not verified yet" (no keys can be hidden on static hosting).
+2. **Railway / similar (backend, AI + real news checking):** run
+   `python3 server.py`, set `GROQ_API_KEY`, `GOOGLE_FACTCHECK_API_KEY` and
+   `TAVILY_API_KEY` in the host's Variables/settings (entered by the owner,
    last step), optionally `GROQ_MODEL`. Check the host's current free/trial
    and card terms before signup.
 
-Never put the key in code, chat, or the repository — environment variable
-name only: `GROQ_API_KEY`.
+Never put keys in code, chat, or the repository — environment variable
+names only: `GROQ_API_KEY`, `GOOGLE_FACTCHECK_API_KEY`, `TAVILY_API_KEY`.
 
 ## Privacy & limits
 
 - Message text is checked on the device. History stays in the browser.
 - Screenshot OCR runs in the browser; the image is not uploaded.
-- AI mode sends only redacted text to your own backend, which calls Groq.
+- AI/news mode sends only redacted text to your own backend, which calls
+  Groq / Google Fact Check / Tavily with server-side keys.
+- News % is evidence confidence from sources found, not absolute truth.
+  No source found = "not verified yet", never an invented percentage.
 - Rules can miss new scam styles and can flag innocent messages. Treat the
   verdict as guidance and verify officially before acting.
 - OCR quality depends on screenshot clarity and CDN availability.

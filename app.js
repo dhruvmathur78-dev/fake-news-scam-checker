@@ -1,12 +1,15 @@
-/* Fake News / Scam Message Checker — UI (Updates 1-4).
+/* Fake News / Scam Message Checker — UI (Updates 1-5).
  * All user text is rendered with textContent (no innerHTML) to prevent XSS.
  * Works standalone (file:// / GitHub Pages). AI explanation is optional and
  * only works when the optional backend (server.py) is running with a key. */
 (function () {
   'use strict';
   var C = window.ScamChecker;
+  var N = window.NewsChecker;
   var lang = 'hinglish';
+  var mode = 'scam';
   var lastResult = null;
+  var lastNews = null; // {text, demo, findings, explanation}
   var HISTORY_KEY = 'fnsCheckerHistoryV1';
 
   function $(id) { return document.getElementById(id); }
@@ -43,10 +46,24 @@
     document.querySelectorAll('.lang-btn').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-lang') === lang);
     });
+    $('tabScam').textContent = N.UI[lang].tabScam;
+    $('tabNews').textContent = N.UI[lang].tabNews;
+    $('newsTitle').textContent = N.UI[lang].newsTitle;
+    $('newsPasteLabel').textContent = N.UI[lang].newsPasteLabel;
+    $('newsInput').placeholder = N.UI[lang].newsPlaceholder;
+    $('newsCheckBtn').textContent = N.UI[lang].newsCheckBtn;
+    $('newsClearBtn').textContent = u.clearBtn;
+    $('newsSamplesLabel').textContent = N.UI[lang].newsSamplesLabel;
+    $('newsScreenshotLabel').textContent = u.screenshotLabel;
+    $('newsScreenshotBtn').textContent = u.screenshotBtn;
+    $('newsScreenshotNote').textContent = N.UI[lang].screenshotNote;
     renderSamples();
+    renderNewsSamples();
     updateCharCount();
+    updateNewsCharCount();
     renderHistory();
     if (lastResult) renderResult(C.analyze($('msgInput').value, lang), false);
+    if (lastNews) renderNewsResult(lastNews, false);
   }
 
   function renderSamples() {
@@ -290,6 +307,193 @@
     }).finally(function () { ev.target.value = ''; });
   });
 
+
+  // ---- Update 5: News Sach/Jhuth mode ----
+  function setMode(m) {
+    mode = m;
+    $('tabScam').classList.toggle('active', m === 'scam');
+    $('tabNews').classList.toggle('active', m === 'news');
+    $('tabScam').setAttribute('aria-selected', m === 'scam' ? 'true' : 'false');
+    $('tabNews').setAttribute('aria-selected', m === 'news' ? 'true' : 'false');
+    $('scamSection').hidden = m !== 'scam';
+    $('resultCard').hidden = m !== 'scam' || !lastResult;
+    $('newsSection').hidden = m !== 'news';
+    $('newsResultCard').hidden = m !== 'news' || !lastNews;
+  }
+  function renderNewsSamples() {
+    var box = $('newsSamples');
+    if (!box) return;
+    box.textContent = '';
+    N.SAMPLES.forEach(function (s) {
+      var b = el('button', 'chip', s.label[lang] || s.label.en);
+      b.type = 'button';
+      b.addEventListener('click', function () {
+        $('newsInput').value = s.text;
+        updateNewsCharCount();
+        runNewsCheck(s);
+      });
+      box.appendChild(b);
+    });
+  }
+  function updateNewsCharCount() {
+    var input = $('newsInput');
+    if (!input) return;
+    var n = input.value.length;
+    $('newsCharCount').textContent = n + ' ' + ui().chars;
+    var red = C.redactSensitive(input.value);
+    var w = $('newsSensitiveWarn');
+    if (red.found.length && n > 0) { w.textContent = ui().sensitiveWarn; w.hidden = false; }
+    else w.hidden = true;
+  }
+  function safeUrl(u) {
+    try {
+      var parsed = new URL(String(u || ''));
+      return (parsed.protocol === 'https:' || parsed.protocol === 'http:') ? parsed.href : null;
+    } catch (e) { return null; }
+  }
+  function pctBox(kind, label, pct) {
+    var box = el('div', 'pct-box ' + kind);
+    box.appendChild(el('div', null, label));
+    box.appendChild(el('div', 'pct-num', pct + '%'));
+    var bar = el('div', 'pct-bar');
+    var fill = el('div', 'pct-fill fill-' + kind);
+    fill.style.width = pct + '%';
+    bar.appendChild(fill);
+    box.appendChild(bar);
+    return box;
+  }
+  function renderNewsResult(state, save) {
+    lastNews = state;
+    var nu = N.UI[lang];
+    var card = $('newsResultCard');
+    var body = $('newsResultBody');
+    body.textContent = '';
+    body.className = 'result';
+    card.hidden = mode !== 'news';
+    if (state.demo) body.appendChild(el('div', 'demo-banner', nu.demoBanner));
+    body.appendChild(el('h3', null, nu.claimChecked));
+    body.appendChild(el('div', 'claim-box', state.claim || N.extractClaim(state.text)));
+    var patterns = N.patternSignals(state.text, lang);
+    var findings = Object.assign({}, state.findings || {}, { patternFlags: patterns });
+    var r = state.sourcesChecked || state.demo ? N.scoreEvidence(findings, lang)
+      : { verified: false, truePct: null, falsePct: null, confidence: 'low', reasonsTrue: [], reasonsFalse: [], sources: [] };
+    if (r.verified) {
+      var grid = el('div', 'pct-grid');
+      grid.appendChild(pctBox('true', nu.trueChance, r.truePct));
+      grid.appendChild(pctBox('false', nu.falseChance, r.falsePct));
+      body.appendChild(grid);
+      body.appendChild(el('p', 'muted', nu.confidence + ': ' +
+        (r.confidence === 'high' ? nu.confHigh : r.confidence === 'medium' ? nu.confMedium : nu.confLow)));
+      if (r.reasonsTrue.length) listSection(body, nu.reasonsTrue, r.reasonsTrue);
+      if (r.reasonsFalse.length) listSection(body, nu.reasonsFalse, r.reasonsFalse);
+    } else {
+      var nv = el('div', 'not-verified');
+      nv.appendChild(el('div', 'v-label', nu.notVerified));
+      nv.appendChild(el('p', null, nu.notVerifiedBody));
+      body.appendChild(nv);
+      body.appendChild(el('h3', null, nu.preliminary));
+      if (!patterns.length) body.appendChild(el('p', 'muted', nu.noSignals));
+      patterns.forEach(function (f) {
+        var d = el('div', 'flag');
+        d.appendChild(el('b', null, '⚠ ' + f.title));
+        body.appendChild(d);
+      });
+    }
+    if (state.explanation) {
+      body.appendChild(el('h3', null, ui().modeAI));
+      body.appendChild(el('p', null, state.explanation));
+    }
+    body.appendChild(el('h3', null, nu.sourcesTitle));
+    var sources = (state.findings && state.findings.sources) || r.sources || [];
+    if (!sources.length) body.appendChild(el('p', 'muted', nu.noSources));
+    sources.forEach(function (src) {
+      var d = el('div', 'source-item');
+      var href = safeUrl(src.url);
+      if (href) {
+        var a = el('a', null, src.publisher || href);
+        a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        d.appendChild(a);
+      } else {
+        d.appendChild(el('b', null, src.publisher || 'Source'));
+      }
+      if (src.title) d.appendChild(el('div', null, src.title));
+      if (src.date) d.appendChild(el('div', 'muted small', src.date));
+      body.appendChild(d);
+    });
+    body.appendChild(el('p', 'muted small', nu.pctNote));
+    body.appendChild(el('p', 'muted small', nu.screenshotNote));
+    if (save) {
+      var items = loadHistory();
+      items.unshift({
+        id: Date.now(), date: new Date().toISOString(),
+        verdict: r.verified ? (r.falsePct >= 60 ? 'scam' : r.truePct >= 60 ? 'safe' : 'suspicious') : 'suspicious',
+        score: r.verified ? r.falsePct : 0,
+        category: 'news', categoryLabel: nu.tabNews + (state.demo ? ' (demo)' : ''),
+        snippet: C.redactSensitive(state.text).text.replace(/\s+/g, ' ').slice(0, 140)
+      });
+      storeHistory(items);
+      renderHistory();
+    }
+  }
+  function runNewsCheck(demoSample) {
+    var text = $('newsInput').value;
+    var warn = $('newsInputWarn');
+    if (!text.trim()) { warn.textContent = N.UI[lang].emptyWarn; warn.hidden = false; return; }
+    warn.hidden = true;
+    if (demoSample) {
+      renderNewsResult({ text: text, demo: true, sourcesChecked: false,
+        claim: N.extractClaim(text), findings: demoSample.demoFindings }, true);
+      $('newsResultCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    var btn = $('newsCheckBtn');
+    btn.disabled = true;
+    btn.textContent = N.UI[lang].checking;
+    fetch('/api/news-check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: C.redactSensitive(text).text.slice(0, 6000), lang: lang })
+    }).then(function (res) {
+      return res.json().then(function (data) { return { ok: res.ok, data: data }; });
+    }).then(function (r) {
+      var d = r.data || {};
+      renderNewsResult({ text: text, demo: false,
+        sourcesChecked: !!(r.ok && d.sourcesChecked),
+        claim: d.claim || N.extractClaim(text),
+        findings: d.findings || {}, explanation: d.explanation || null }, true);
+    }).catch(function () {
+      renderNewsResult({ text: text, demo: false, sourcesChecked: false,
+        claim: N.extractClaim(text), findings: {} }, true);
+    }).finally(function () {
+      btn.disabled = false;
+      btn.textContent = N.UI[lang].newsCheckBtn;
+      $('newsResultCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+  $('newsOcrFile').addEventListener('change', function (ev) {
+    var file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    var status = $('newsOcrStatus');
+    status.textContent = ui().ocrReading;
+    loadTesseract().then(function () {
+      return window.Tesseract.recognize(file, 'eng+hin', {
+        logger: function (m) {
+          if (m && m.status === 'recognizing text' && typeof m.progress === 'number') {
+            status.textContent = ui().ocrReading + ' ' + Math.round(m.progress * 100) + '%';
+          }
+        }
+      });
+    }).then(function (res) {
+      var text = (res && res.data && res.data.text || '').trim();
+      if (!text) throw new Error('empty OCR');
+      $('newsInput').value = text;
+      updateNewsCharCount();
+      status.textContent = ui().ocrDone;
+    }).catch(function () {
+      status.textContent = ui().ocrFail;
+    }).finally(function () { ev.target.value = ''; });
+  });
+
   // ---- Wire up ----
   document.querySelectorAll('.lang-btn').forEach(function (b) {
     b.addEventListener('click', function () { lang = b.getAttribute('data-lang'); applyLanguage(); });
@@ -304,10 +508,31 @@
   });
   $('msgInput').addEventListener('input', updateCharCount);
   $('historyClear').addEventListener('click', function () { storeHistory([]); renderHistory(); });
+  $('tabScam').addEventListener('click', function () { setMode('scam'); });
+  $('tabNews').addEventListener('click', function () { setMode('news'); });
+  $('newsCheckBtn').addEventListener('click', function () { runNewsCheck(null); });
+  $('newsClearBtn').addEventListener('click', function () {
+    $('newsInput').value = '';
+    $('newsResultCard').hidden = true;
+    lastNews = null;
+    updateNewsCharCount();
+  });
+  $('newsInput').addEventListener('input', updateNewsCharCount);
 
   applyLanguage();
 
   // Standalone preview can preload a sample: window.__PRELOAD_SAMPLE = 'bank'
+  var preloadNews = window.__PRELOAD_NEWS_DEMO;
+  if (preloadNews) {
+    var ns = N.SAMPLES.filter(function (x) { return x.id === preloadNews; })[0];
+    if (ns) {
+      setMode('news');
+      $('newsInput').value = ns.text;
+      updateNewsCharCount();
+      renderNewsResult({ text: ns.text, demo: true, sourcesChecked: false,
+        claim: N.extractClaim(ns.text), findings: ns.demoFindings }, false);
+    }
+  }
   var preload = window.__PRELOAD_SAMPLE;
   if (preload) {
     var s = C.SAMPLES.filter(function (x) { return x.id === preload; })[0];
