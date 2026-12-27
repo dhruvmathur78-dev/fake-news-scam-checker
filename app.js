@@ -159,7 +159,7 @@
     ring.appendChild(svg);
     var center = el('div', 'score-center');
     center.appendChild(el('div', 'score-num', String(r.score)));
-    center.appendChild(el('small', null, u.riskScore + ' /100'));
+    center.appendChild(el('small', null, '/ 100'));
     ring.appendChild(center);
     scoreBox.appendChild(ring);
     v.appendChild(scoreBox);
