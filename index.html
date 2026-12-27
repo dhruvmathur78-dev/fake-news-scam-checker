@@ -3,112 +3,209 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fake News / Scam Message Checker</title>
+<title>Fake News / Scam Message Checker — Sach Check Karo</title>
 <meta name="description" content="Paste a WhatsApp forward, job email, SMS, link or news claim and get a Safe / Suspicious / Scam verdict, or a source-checked Sach/Jhuth percentage, in English, Hinglish or Hindi.">
+<meta name="theme-color" content="#070b0a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Devanagari:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3z' fill='%2310b981'/%3E%3Cpath d='M8.5 12l2.4 2.4L15.7 9.6' stroke='%23070b0a' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 </head>
 <body>
-<header class="hero">
-  <div class="hero-inner">
-    <div class="shield" aria-hidden="true">
-      <svg viewBox="0 0 24 24" width="34" height="34" fill="none"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3z" fill="#ffffff" opacity="0.18"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3z" stroke="#fff" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4L15.7 9.6" stroke="#ffd166" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div class="bg" aria-hidden="true"><div class="bg-grid"></div><div class="bg-glow g1"></div><div class="bg-glow g2"></div><div class="bg-glow g3"></div></div>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#" aria-label="Sach Check — Fake News and Scam Message Checker">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><defs><linearGradient id="lg" x1="0" y1="0" x2="24" y2="24"><stop offset="0" stop-color="#6ee7b7"/><stop offset="1" stop-color="#059669"/></linearGradient></defs><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3z" fill="url(#lg)"/><path d="M8.5 12l2.4 2.4L15.7 9.6" stroke="#052e22" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span class="brand-text"><strong>Sach<span>Check</span></strong><small id="appTitle">Fake News / Scam Message Checker</small></span>
+    </a>
+    <div class="topbar-right">
+      <span id="modeBadge" class="mode-badge"></span>
+      <div class="lang-row" role="group" aria-label="Language">
+        <button type="button" class="lang-btn" data-lang="en">English</button>
+        <button type="button" class="lang-btn" data-lang="hinglish">Hinglish</button>
+        <button type="button" class="lang-btn" data-lang="hi">हिन्दी</button>
+      </div>
     </div>
-    <div>
-      <h1 id="appTitle">Fake News / Scam Message Checker</h1>
-      <p id="tagline"></p>
-    </div>
-  </div>
-  <div class="lang-row" role="group" aria-label="Language">
-    <button type="button" class="lang-btn" data-lang="en">English</button>
-    <button type="button" class="lang-btn" data-lang="hinglish">Hinglish</button>
-    <button type="button" class="lang-btn" data-lang="hi">हिन्दी</button>
-    <span id="modeBadge" class="mode-badge"></span>
   </div>
 </header>
 
 <main>
-  <nav class="tabs" role="tablist" aria-label="Checker mode">
-    <button type="button" id="tabScam" class="tab active" role="tab" aria-selected="true"></button>
-    <button type="button" id="tabNews" class="tab" role="tab" aria-selected="false"></button>
-  </nav>
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="pulse-dot" aria-hidden="true"></span><span id="heroEyebrow">Scam + Fake News Checker</span></p>
+      <h1 id="heroTitle">Forward karne se pehle, <em>sach</em> check karo.</h1>
+      <p class="hero-sub" id="tagline"></p>
+      <div class="trust-chips">
+        <span class="trust-chip"><b>1930</b><span id="chipHelpline">Cyber helpline</span></span>
+        <span class="trust-chip"><b>OTP</b><span id="chipOtp">Kabhi nahi manga jayega</span></span>
+        <span class="trust-chip"><b>3</b><span id="chipLang">Hindi · Hinglish · English</span></span>
+      </div>
+      <div class="hero-stats" aria-hidden="true">
+        <div><strong>7</strong><small id="statSamples">ready samples</small></div>
+        <div><strong>2</strong><small id="statModes">check modes</small></div>
+        <div><strong>0</strong><small id="statKeys">keys needed to start</small></div>
+      </div>
+    </div>
 
-  <section class="card" id="scamSection">
-    <label for="msgInput" id="pasteLabel" class="field-label"></label>
-    <textarea id="msgInput" rows="7" maxlength="30000"></textarea>
+    <div class="hero-visual" aria-hidden="true">
+      <div class="mock-card mock-back">
+        <div class="mock-row"><span class="mock-pill amber">Suspicious</span><span class="mock-score">36<small>/100</small></span></div>
+        <div class="mock-line w80"></div><div class="mock-line w55"></div>
+        <div class="mock-split"><span class="split-true" style="width:38%"></span><span class="split-false" style="width:62%"></span></div>
+        <div class="mock-split-labels"><span>Sach 38%</span><span>Jhuth 62%</span></div>
+      </div>
+      <div class="mock-card mock-front">
+        <div class="mock-head">
+          <span class="mock-shield"><svg viewBox="0 0 24 24" fill="none"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3z" fill="#f87171" opacity=".22"/><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3z" stroke="#f87171" stroke-width="1.6"/><path d="M12 8v5" stroke="#fca5a5" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="16.4" r="1.3" fill="#fca5a5"/></svg></span>
+          <div><strong class="mock-verdict">Likely Scam</strong><small>Bank / KYC scam</small></div>
+          <span class="mock-ring"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" class="ring-track"/><circle cx="32" cy="32" r="27" class="ring-fill ring-red" stroke-dasharray="169.6" stroke-dashoffset="17"/></svg><b>90</b></span>
+        </div>
+        <div class="mock-flags">
+          <span>⚠ OTP mang raha hai</span><span>⚠ Bank ban kar dhamki</span><span>⚠ Fake link</span>
+        </div>
+        <div class="mock-bar"><span style="width:90%"></span></div>
+        <p class="mock-note">“mujhe otp do me sbi se hu” → <b>Scam 90/100</b></p>
+      </div>
+      <div class="mock-chip-float f1">✓ Source checked</div>
+      <div class="mock-chip-float f2">🛡 OTP kabhi mat do</div>
+    </div>
+  </section>
+
+  <section class="checker-wrap" id="checker">
+    <nav class="tabs" role="tablist" aria-label="Checker mode">
+      <button type="button" id="tabScam" class="tab active" role="tab" aria-selected="true"></button>
+      <button type="button" id="tabNews" class="tab" role="tab" aria-selected="false"></button>
+    </nav>
+
+    <section class="card checker-card" id="scamSection">
+      <label for="msgInput" id="pasteLabel" class="field-label"></label>
+      <div class="textarea-wrap">
+        <textarea id="msgInput" rows="6" maxlength="30000"></textarea>
+        <span class="textarea-glow" aria-hidden="true"></span>
+      </div>
+      <div class="row between meta-row">
+        <span id="charCount" class="muted"></span>
+        <span id="sensitiveWarn" class="warn" hidden></span>
+      </div>
+      <p id="inputWarn" class="warn" hidden></p>
+
+      <p class="field-label" id="samplesLabel"></p>
+      <div id="samples" class="chips"></div>
+
+      <p class="field-label" id="screenshotLabel"></p>
+      <div class="dropzone">
+        <label class="dropzone-label" for="ocrFile">
+          <span class="dz-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="3" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.8" fill="currentColor"/><path d="M4 17l5-4 3.5 3L17 12l3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span id="screenshotBtn"></span>
+          <small id="dzHint1">Screenshot phone se hi padha jayega — upload nahi hota</small>
+        </label>
+        <input type="file" id="ocrFile" accept="image/*" hidden>
+        <span id="ocrStatus" class="muted dz-status"></span>
+      </div>
+
+      <div class="row actions">
+        <button type="button" id="checkBtn" class="btn primary big"></button>
+        <button type="button" id="clearBtn" class="btn secondary"></button>
+      </div>
+      <p class="never-ask" id="neverAsk"></p>
+    </section>
+
+    <section class="card checker-card" id="newsSection" hidden>
+      <h2 id="newsTitle" class="card-title"></h2>
+      <label for="newsInput" id="newsPasteLabel" class="field-label"></label>
+      <div class="textarea-wrap">
+        <textarea id="newsInput" rows="6" maxlength="30000"></textarea>
+        <span class="textarea-glow" aria-hidden="true"></span>
+      </div>
+      <div class="row between meta-row">
+        <span id="newsCharCount" class="muted"></span>
+        <span id="newsSensitiveWarn" class="warn" hidden></span>
+      </div>
+      <p id="newsInputWarn" class="warn" hidden></p>
+      <p class="field-label" id="newsSamplesLabel"></p>
+      <div id="newsSamples" class="chips"></div>
+      <p class="field-label" id="newsScreenshotLabel"></p>
+      <div class="dropzone">
+        <label class="dropzone-label" for="newsOcrFile">
+          <span class="dz-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="3" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.8" fill="currentColor"/><path d="M4 17l5-4 3.5 3L17 12l3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span id="newsScreenshotBtn"></span>
+          <small id="dzHint2">Instagram / Facebook screenshot ka text padha jayega</small>
+        </label>
+        <input type="file" id="newsOcrFile" accept="image/*" hidden>
+        <span id="newsOcrStatus" class="muted dz-status"></span>
+      </div>
+      <p class="muted small" id="newsScreenshotNote"></p>
+      <div class="row actions">
+        <button type="button" id="newsCheckBtn" class="btn primary big"></button>
+        <button type="button" id="newsClearBtn" class="btn secondary"></button>
+      </div>
+    </section>
+
+    <section class="card result-card" id="newsResultCard" hidden>
+      <div id="newsResultBody"></div>
+    </section>
+
+    <section class="card result-card" id="resultCard" hidden>
+      <div id="resultBody"></div>
+      <div class="row actions result-actions">
+        <button type="button" id="aiBtn" class="btn secondary"></button>
+        <button type="button" id="reportBtn" class="btn secondary"></button>
+        <button type="button" id="reportTxtBtn" class="btn secondary"></button>
+      </div>
+      <p class="muted small" id="aiNote"></p>
+      <div id="aiBox" hidden></div>
+    </section>
+  </section>
+
+  <section class="section">
+    <p class="section-eyebrow" id="howEyebrow">Kaise kaam karta hai</p>
+    <h2 class="section-title" id="howTitle">Teen step. Das second. Poora sach.</h2>
+    <div class="steps">
+      <article class="step-card"><span class="step-num">01</span><h3 id="step1Title">Paste ya screenshot</h3><p id="step1Body">WhatsApp forward, SMS, job email, link — ya Instagram/Facebook ka screenshot. Text phone par hi padha jata hai.</p></article>
+      <article class="step-card"><span class="step-num">02</span><h3 id="step2Title">Red flags + sources</h3><p id="step2Body">Scam patterns, fake links aur dhamki wali bhasha pakdi jati hai. News ko fact-check aur official sources se milaya jata hai.</p></article>
+      <article class="step-card"><span class="step-num">03</span><h3 id="step3Title">Verdict + kya karein</h3><p id="step3Body">Safe / Suspicious / Scam score ke saath, ya Sach% / Jhuth% wajah aur source links ke saath. Saath me clear do / don't.</p></article>
+    </div>
+  </section>
+
+  <section class="section">
+    <p class="section-eyebrow" id="catchEyebrow">Kya-kya pakadta hai</p>
+    <h2 class="section-title" id="catchTitle">Roz wale fraud, ek hi jagah check.</h2>
+    <div class="bento">
+      <article class="bento-card b-wide"><span class="b-icon">🏦</span><h3>Bank / KYC fraud</h3><p id="bentoBank">“OTP do, account band ho jayega” — bank ban kar OTP mangna seedha scam pakda jata hai.</p></article>
+      <article class="bento-card"><span class="b-icon">💼</span><h3>Fake job offer</h3><p id="bentoJob">Registration fee aur documents mangne wali naukri.</p></article>
+      <article class="bento-card"><span class="b-icon">🎁</span><h3>Lottery / prize</h3><p id="bentoLottery">Jeet ka lalach, pehle processing fee.</p></article>
+      <article class="bento-card"><span class="b-icon">📦</span><h3>Parcel charge</h3><p id="bentoParcel">Customs duty ke naam par chhoti payment, bada nuksan.</p></article>
+      <article class="bento-card"><span class="b-icon">📈</span><h3>Investment double</h3><p id="bentoInvest">Guaranteed return aur fake trading app.</p></article>
+      <article class="bento-card b-wide"><span class="b-icon">📰</span><h3>Fake news forward</h3><p id="bentoNews">Bina source wali viral khabar — Sach% / Jhuth% saboot aur sources ke saath, aur saboot na mile to saaf “abhi verify nahi hua”.</p></article>
+    </div>
+  </section>
+
+  <section class="safety-band">
+    <div class="safety-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3z" stroke="#6ee7b7" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4L15.7 9.6" stroke="#6ee7b7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div>
+      <h2 id="safetyTitle">Hamara safety promise</h2>
+      <p id="safetyBody">Ye website aapse kabhi OTP, PIN, password ya bank details nahi mangegi. Screenshot phone se bahar nahi jata. Verdict guidance hai, guarantee nahi — final confirm hamesha official app, website ya card par chhape number se karein.</p>
+    </div>
+    <a class="helpline-cta" href="tel:1930"><small id="helplineLabel">Paisa chala gaya?</small><strong>1930</strong><span>cybercrime.gov.in</span></a>
+  </section>
+
+  <section class="card history-card">
     <div class="row between">
-      <span id="charCount" class="muted"></span>
-      <span id="sensitiveWarn" class="warn" hidden></span>
-    </div>
-    <p id="inputWarn" class="warn" hidden></p>
-
-    <p class="field-label" id="samplesLabel"></p>
-    <div id="samples" class="chips"></div>
-
-    <p class="field-label" id="screenshotLabel"></p>
-    <div class="row">
-      <label class="btn secondary" for="ocrFile" id="screenshotBtn"></label>
-      <input type="file" id="ocrFile" accept="image/*" hidden>
-      <span id="ocrStatus" class="muted"></span>
-    </div>
-
-    <div class="row actions">
-      <button type="button" id="checkBtn" class="btn primary big"></button>
-      <button type="button" id="clearBtn" class="btn secondary"></button>
-    </div>
-    <p class="muted small" id="neverAsk"></p>
-  </section>
-
-
-  <section class="card" id="newsSection" hidden>
-    <h2 id="newsTitle"></h2>
-    <label for="newsInput" id="newsPasteLabel" class="field-label"></label>
-    <textarea id="newsInput" rows="6" maxlength="30000"></textarea>
-    <div class="row between">
-      <span id="newsCharCount" class="muted"></span>
-      <span id="newsSensitiveWarn" class="warn" hidden></span>
-    </div>
-    <p id="newsInputWarn" class="warn" hidden></p>
-    <p class="field-label" id="newsSamplesLabel"></p>
-    <div id="newsSamples" class="chips"></div>
-    <p class="field-label" id="newsScreenshotLabel"></p>
-    <div class="row">
-      <label class="btn secondary" for="newsOcrFile" id="newsScreenshotBtn"></label>
-      <input type="file" id="newsOcrFile" accept="image/*" hidden>
-      <span id="newsOcrStatus" class="muted"></span>
-    </div>
-    <p class="muted small" id="newsScreenshotNote"></p>
-    <div class="row actions">
-      <button type="button" id="newsCheckBtn" class="btn primary big"></button>
-      <button type="button" id="newsClearBtn" class="btn secondary"></button>
-    </div>
-  </section>
-
-  <section class="card" id="newsResultCard" hidden>
-    <div id="newsResultBody"></div>
-  </section>
-
-  <section class="card" id="resultCard" hidden>
-    <div id="resultBody"></div>
-    <div class="row actions">
-      <button type="button" id="aiBtn" class="btn secondary"></button>
-      <button type="button" id="reportBtn" class="btn secondary"></button>
-      <button type="button" id="reportTxtBtn" class="btn secondary"></button>
-    </div>
-    <p class="muted small" id="aiNote"></p>
-    <div id="aiBox" hidden></div>
-  </section>
-
-  <section class="card">
-    <div class="row between">
-      <h2 id="historyTitle"></h2>
+      <h2 id="historyTitle" class="card-title"></h2>
       <button type="button" id="historyClear" class="btn secondary small-btn"></button>
     </div>
     <div id="historyList"></div>
   </section>
 
-  <footer class="muted small">
+  <footer>
+    <div class="footer-brand"><strong>Sach<span>Check</span></strong><small>Fake News / Scam Message Checker</small></div>
     <p id="guidance"></p>
-    <p id="helpline"></p>
+    <p id="helpline" class="footer-helpline"></p>
   </footer>
 </main>
 
