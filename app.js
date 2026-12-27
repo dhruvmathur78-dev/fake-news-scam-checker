@@ -11,6 +11,14 @@
   var lastResult = null;
   var lastNews = null; // {text, demo, findings, explanation}
   var HISTORY_KEY = 'fnsCheckerHistoryV1';
+  var RATE_LIMIT_MSG = {
+    en: 'Too many checks — please wait a bit and try again. The rule-based result above still applies.',
+    hinglish: 'Bahut zyada checks ho gaye hain — thodi der ruk kar phir try karo. Upar wala rule-based result ab bhi sahi hai.',
+    hi: 'बहुत ज़्यादा जांच हो गई हैं — थोड़ी देर रुककर फिर कोशिश करें। ऊपर वाला नियम-आधारित परिणाम अभी भी सही है।'
+  };
+  function rateLimitText(data) {
+    return (data && data.message) || RATE_LIMIT_MSG[lang] || RATE_LIMIT_MSG.hinglish;
+  }
 
   function $(id) { return document.getElementById(id); }
   function ui() { return C.UI[lang]; }
@@ -308,7 +316,9 @@
     }).then(function (res) {
       return res.json().then(function (data) { return { ok: res.ok, data: data }; });
     }).then(function (r) {
-      if (r.ok && r.data && r.data.mode === 'ai' && r.data.explanation) {
+      if (r.data && r.data.error === 'rate_limited') {
+        box.textContent = rateLimitText(r.data);
+      } else if (r.ok && r.data && r.data.mode === 'ai' && r.data.explanation) {
         lastResult.mode = 'ai';
         lastResult.aiExplanation = r.data.explanation;
         $('modeBadge').textContent = ui().modeAI;
@@ -423,6 +433,7 @@
     body.className = 'result';
     card.hidden = mode !== 'news';
     if (state.demo) body.appendChild(el('div', 'demo-banner', nu.demoBanner));
+    if (state.notice) body.appendChild(el('div', 'demo-banner', state.notice));
     body.appendChild(el('h3', null, nu.claimChecked));
     body.appendChild(el('div', 'claim-box', state.claim || N.extractClaim(state.text)));
     var patterns = N.patternSignals(state.text, lang);
@@ -520,6 +531,7 @@
       var d = r.data || {};
       renderNewsResult({ text: text, demo: false,
         sourcesChecked: !!(r.ok && d.sourcesChecked),
+        notice: d.error === 'rate_limited' ? rateLimitText(d) : null,
         claim: d.claim || N.extractClaim(text),
         findings: d.findings || {}, explanation: d.explanation || null }, true);
     }).catch(function () {

@@ -19,12 +19,17 @@ Serves the static site and exposes POST /api/ai-explain and POST /api/news-check
 Run locally:  python3 server.py            (http://127.0.0.1:8000)
 With AI:      GROQ_API_KEY=... python3 server.py
 """
+import ipaddress
 import json
 import os
 import re
 import urllib.parse
 import urllib.error
+import threading
+import time
 import urllib.request
+from collections import deque
+from datetime import datetime, timedelta, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -32,6 +37,135 @@ ROOT = Path(__file__).resolve().parent
 PORT = int(os.environ.get("PORT", "8000"))
 GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-20b")
 MAX_BODY = 32_000
+
+# ---- Security Phase 1: rate limiting + headers + static allowlist ----
+# Per-IP limits protect the free Groq/Tavily/Google quota from script abuse.
+# A normal user checks a few messages; 10 AI + 5 news checks per minute is
+# generous for a human and useless for a quota-draining script. Daily global
+# caps are the second wall: even many IPs together cannot burn the whole
+# free quota in one day (Tavily free = 1,000 searches/month, so 300/day is
+# already an emergency ceiling, not a target).
+RATE_LIMITS = {
+    "/api/ai-explain": {"per_minute": 10, "per_day": 500},
+    "/api/news-check": {"per_minute": 5, "per_day": 300},
+}
+RATE_LIMIT_MESSAGE = (
+    "Bahut zyada checks ho gaye hain — thodi der ruk kar phir try karo. "
+    "Scam checker ka rule-based result ab bhi kaam kar raha hai. / "
+    "Too many checks — please wait a bit and try again. "
+    "The rule-based scam result still works."
+)
+
+# Only these files are public. Everything else in the repo (server.py,
+# tests/, reports, Procfile, dotfiles) returns 404 — the site needs none
+# of it, so it is not served even though the code is public on GitHub.
+STATIC_ALLOWLIST = {"/index.html", "/styles.css", "/app.js",
+                    "/checker.js", "/news-checker.js", "/favicon.ico"}
+
+# CSP: scripts only from self + the Tesseract.js CDN (jsdelivr). Tesseract
+# also loads its worker + WASM core from jsdelivr and language data from
+# tessdata.projectnaptha.com, hence worker-src/connect-src entries and
+# 'wasm-unsafe-eval' (WASM compile; not general eval). Google Fonts CSS +
+# font files are allowed. style 'unsafe-inline' is needed for the inline
+# width styles on score bars (style attributes only — no inline scripts
+# exist). Images: self/data/blob only (favicon is a data: SVG; OCR preview
+# uses object URLs). No framing, no plugins, no form posts elsewhere.
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; "
+    "script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; "
+    "style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; "
+    "font-src 'self' https://fonts.gstatic.com data:; "
+    "img-src 'self' data: blob:; "
+    "connect-src 'self' https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; "
+    "worker-src 'self' blob: https://cdn.jsdelivr.net; "
+    "media-src 'self' blob:; "
+    "object-src 'none'; base-uri 'self'; form-action 'self'; "
+    "frame-ancestors 'none'"
+)
+SECURITY_HEADERS = {
+    "Content-Security-Policy": CONTENT_SECURITY_POLICY,
+    "X-Frame-Options": "DENY",
+    "X-Content-Type-Options": "nosniff",
+    # no-referrer: claim/message text is never in URLs, but source links
+    # clicked from results should not leak that the user came from here.
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": ("camera=(), microphone=(), geolocation=(), "
+                           "payment=(), usb=(), interest-cohort=()"),
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+}
+
+
+class RateLimiter:
+    """In-memory sliding-window per-IP limiter + daily global cap.
+
+    Single Railway instance, so in-memory is enough; counters reset on
+    restart/redeploy (documented limit). Thread-safe; expired entries are
+    pruned on every check so memory stays bounded by active IPs.
+    """
+
+    def __init__(self, limits=None):
+        self.limits = limits or RATE_LIMITS
+        self._lock = threading.Lock()
+        self._hits = {}    # (path, ip) -> deque[timestamps]
+        self._daily = {}   # (path, 'YYYY-MM-DD') -> count
+
+    def check(self, path, ip, now=None):
+        """Return (allowed, retry_after_seconds, scope)."""
+        cfg = self.limits.get(path)
+        if not cfg:
+            return True, 0, None
+        now = time.time() if now is None else now
+        day = datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m-%d")
+        with self._lock:
+            self._prune(now, day)
+            if self._daily.get((path, day), 0) >= cfg["per_day"]:
+                midnight = (datetime.fromtimestamp(now, timezone.utc)
+                            .replace(hour=0, minute=0, second=0, microsecond=0)
+                            + timedelta(days=1))
+                retry = max(1, int(midnight.timestamp() - now))
+                return False, retry, "daily"
+            bucket = self._hits.setdefault((path, ip), deque())
+            while bucket and bucket[0] <= now - 60:
+                bucket.popleft()
+            if len(bucket) >= cfg["per_minute"]:
+                retry = max(1, int(bucket[0] + 60 - now) + 1)
+                return False, retry, "per_minute"
+            bucket.append(now)
+            self._daily[(path, day)] = self._daily.get((path, day), 0) + 1
+            return True, 0, None
+
+    def _prune(self, now, today):
+        for key in [k for k, dq in self._hits.items()
+                    if not dq or dq[-1] <= now - 60]:
+            del self._hits[key]
+        for key in [k for k in self._daily if k[1] != today]:
+            del self._daily[key]
+
+
+RATE_LIMITER = RateLimiter()
+
+
+def client_ip(handler):
+    """Client IP behind Railway's proxy.
+
+    Railway terminates TLS and forwards requests, so remote_addr is the
+    proxy, not the user. X-Forwarded-For's FIRST entry is the original
+    client as recorded by the first proxy hop; later entries are the
+    proxy chain and are ignored. Spoofing note: a client sending its own
+    X-Forwarded-For could prepend a fake first entry only if the proxy
+    appends instead of overwriting — the daily global cap still bounds
+    total quota damage in that case. Invalid values fall back to the
+    socket address.
+    """
+    forwarded = handler.headers.get("X-Forwarded-For", "")
+    if forwarded:
+        first = forwarded.split(",")[0].strip()
+        try:
+            return str(ipaddress.ip_address(first))
+        except ValueError:
+            pass
+    return handler.client_address[0]
 
 LANG_NAMES = {"en": "simple English", "hinglish": "Hinglish (Hindi in Roman script, simple words)", "hi": "simple Hindi (Devanagari)"}
 
@@ -315,35 +449,68 @@ class Handler(SimpleHTTPRequestHandler):
         super().__init__(*args, directory=str(ROOT), **kwargs)
 
     def end_headers(self):
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Referrer-Policy", "no-referrer")
+        for name, value in SECURITY_HEADERS.items():
+            self.send_header(name, value)
         super().end_headers()
 
-    def _json(self, status, obj):
+    def _json(self, status, obj, extra_headers=None):
         raw = json.dumps(obj).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(raw)))
+        for name, value in (extra_headers or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(raw)
 
+    def _static_path(self):
+        """Normalised request path if it is an allowlisted public file."""
+        raw = urllib.parse.urlsplit(self.path).path
+        path = urllib.parse.unquote(raw)
+        if path in ("", "/"):
+            path = "/index.html"
+        # Reject traversal/dotfiles outright; allowlist is the real gate.
+        if ".." in path.split("/") or any(
+                part.startswith(".") for part in path.split("/") if part):
+            return None
+        return path if path in STATIC_ALLOWLIST else None
+
     def do_GET(self):
-        path = self.path.split("?")[0]
-        if any(part.startswith(".") and part not in (".", "..") for part in path.split("/")):
-            self._json(404, {"error": "not_found"})  # never serve dotfiles (.env, .git, ...)
-            return
+        path = urllib.parse.urlsplit(self.path).path
         if path == "/api/health":
             self._json(200, {"ok": True,
                              "aiConfigured": bool(os.environ.get("GROQ_API_KEY", "").strip()),
                              "newsConfigured": bool(os.environ.get("GOOGLE_FACTCHECK_API_KEY", "").strip()
                                                     or os.environ.get("TAVILY_API_KEY", "").strip())})
             return
+        static = self._static_path()
+        if static is None:
+            self._json(404, {"error": "not_found"})
+            return
+        self.path = static
         super().do_GET()
+
+    def do_HEAD(self):
+        static = self._static_path()
+        if static is None:
+            self._json(404, {"error": "not_found"})
+            return
+        self.path = static
+        super().do_HEAD()
 
     def do_POST(self):
         path = self.path.split("?")[0]
         if path not in ("/api/ai-explain", "/api/news-check"):
             self._json(404, {"error": "not_found"})
+            return
+        allowed, retry_after, scope = RATE_LIMITER.check(path, client_ip(self))
+        if not allowed:
+            self._json(429,
+                       {"error": "rate_limited", "scope": scope,
+                        "retryAfterSeconds": retry_after,
+                        "message": RATE_LIMIT_MESSAGE,
+                        "mode": "rule-based", "sourcesChecked": False},
+                       extra_headers={"Retry-After": str(retry_after)})
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
