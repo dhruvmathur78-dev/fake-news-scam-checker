@@ -131,7 +131,14 @@ def _redact(text):
 def _claim_fallback(text):
     t = re.sub(r"\s+", " ", text).strip()
     parts = [p.strip() for p in re.split(r"(?<=[.!?।])\s+", t) if len(p.strip()) >= 15]
-    return (parts[0] if parts else t)[:300]
+    # Skip sensational headline fragments like "BREAKING NEWS!!!" — the claim
+    # is the first substantive sentence after them (mirrors news-checker.js).
+    substantive = [p for p in parts
+                   if len(re.sub(r"[!\s]", "", p)) >= 40
+                   and not re.match(r"(breaking|viral|forward|share|alert)", p, re.I)]
+    claim = substantive[0] if substantive else (parts[0] if parts else t)
+    claim = re.sub(r"^(breaking news|breaking|viral news)\s*[!:\-]\s*", "", claim, flags=re.I)
+    return claim[:300]
 
 
 def _http_json(req, timeout=12):
