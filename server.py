@@ -19,6 +19,7 @@ Serves the static site and exposes POST /api/ai-explain and POST /api/news-check
 Run locally:  python3 server.py            (http://127.0.0.1:8000)
 With AI:      GROQ_API_KEY=... python3 server.py
 """
+import hashlib
 import ipaddress
 import json
 import os
@@ -37,6 +38,8 @@ ROOT = Path(__file__).resolve().parent
 PORT = int(os.environ.get("PORT", "8000"))
 GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-20b")
 MAX_BODY = 32_000
+START_TIME = time.time()
+APP_VERSION = os.environ.get("APP_VERSION", "1.0.0")
 
 # ---- Security Phase 1: rate limiting + headers + static allowlist ----
 # Per-IP limits protect the free Groq/Tavily/Google quota from script abuse.
@@ -144,6 +147,30 @@ class RateLimiter:
 
 
 RATE_LIMITER = RateLimiter()
+
+
+# ---- Security Phase 2: structured logging (no user content, ever) ----
+# JSON-lines to stdout for Railway logs. Only event names, endpoint paths,
+# status codes, scopes and a HASHED client IP are logged — never message or
+# claim text, never query strings, never headers, never keys/secrets.
+def _ip_hash(ip):
+    return hashlib.sha256(str(ip).encode()).hexdigest()[:12]
+
+
+def log_event(event, **fields):
+    record = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+              "event": event}
+    for key in ("path", "status", "scope", "ipHash", "error", "durationMs",
+                "version", "commit", "aiConfigured", "newsConfigured"):
+        if key in fields and fields[key] is not None:
+            record[key] = fields[key]
+    print(json.dumps(record, ensure_ascii=False), flush=True)
+
+
+def _safe_path(path):
+    """Path for logs: no query string, safe charset, truncated."""
+    clean = re.sub(r"[^A-Za-z0-9/._-]", "_", str(path).split("?")[0])
+    return clean[:80]
 
 
 def client_ip(handler):
@@ -478,13 +505,21 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         path = urllib.parse.urlsplit(self.path).path
         if path == "/api/health":
-            self._json(200, {"ok": True,
-                             "aiConfigured": bool(os.environ.get("GROQ_API_KEY", "").strip()),
-                             "newsConfigured": bool(os.environ.get("GOOGLE_FACTCHECK_API_KEY", "").strip()
-                                                    or os.environ.get("TAVILY_API_KEY", "").strip())})
+            keys = {"groq": bool(os.environ.get("GROQ_API_KEY", "").strip()),
+                    "googleFactCheck": bool(os.environ.get("GOOGLE_FACTCHECK_API_KEY", "").strip()),
+                    "tavily": bool(os.environ.get("TAVILY_API_KEY", "").strip())}
+            self._json(200, {"ok": True, "status": "ok",
+                             "version": APP_VERSION,
+                             "commit": (os.environ.get("RAILWAY_GIT_COMMIT_SHA", "")[:7] or None),
+                             "uptimeSeconds": int(time.time() - START_TIME),
+                             "aiConfigured": keys["groq"],
+                             "newsConfigured": keys["googleFactCheck"] or keys["tavily"],
+                             "keysConfigured": keys})
             return
         static = self._static_path()
         if static is None:
+            log_event("blocked_static", path=_safe_path(path), status=404,
+                      ipHash=_ip_hash(client_ip(self)))
             self._json(404, {"error": "not_found"})
             return
         self.path = static
@@ -493,6 +528,8 @@ class Handler(SimpleHTTPRequestHandler):
     def do_HEAD(self):
         static = self._static_path()
         if static is None:
+            log_event("blocked_static", path=_safe_path(self.path), status=404,
+                      ipHash=_ip_hash(client_ip(self)))
             self._json(404, {"error": "not_found"})
             return
         self.path = static
@@ -501,10 +538,15 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         path = self.path.split("?")[0]
         if path not in ("/api/ai-explain", "/api/news-check"):
+            log_event("blocked_static", path=_safe_path(path), status=404,
+                      ipHash=_ip_hash(client_ip(self)))
             self._json(404, {"error": "not_found"})
             return
-        allowed, retry_after, scope = RATE_LIMITER.check(path, client_ip(self))
+        ip = client_ip(self)
+        allowed, retry_after, scope = RATE_LIMITER.check(path, ip)
         if not allowed:
+            log_event("rate_limited", path=path, status=429, scope=scope,
+                      ipHash=_ip_hash(ip))
             self._json(429,
                        {"error": "rate_limited", "scope": scope,
                         "retryAfterSeconds": retry_after,
@@ -517,6 +559,8 @@ class Handler(SimpleHTTPRequestHandler):
         except ValueError:
             length = 0
         if length <= 0 or length > MAX_BODY:
+            log_event("api_error", path=path, status=413, error="bad_size",
+                      ipHash=_ip_hash(ip))
             self._json(413, {"mode": "rule-based", "error": "bad_size"})
             return
         try:
@@ -524,9 +568,18 @@ class Handler(SimpleHTTPRequestHandler):
             if not isinstance(payload, dict):
                 raise ValueError("payload must be object")
         except Exception:
+            log_event("api_error", path=path, status=400, error="bad_json",
+                      ipHash=_ip_hash(ip))
             self._json(400, {"mode": "rule-based", "error": "bad_json"})
             return
+        started = time.time()
         status, obj = ai_explain(payload) if path == "/api/ai-explain" else news_check(payload)
+        # Status + error code only; obj may contain claim/explanation text
+        # which must NEVER reach logs.
+        log_event("api_result", path=path, status=status,
+                  error=obj.get("error") if isinstance(obj, dict) else None,
+                  durationMs=int((time.time() - started) * 1000),
+                  ipHash=_ip_hash(ip))
         self._json(status, obj)
 
     def log_message(self, fmt, *args):  # keep logs quiet; never log message text
@@ -535,5 +588,9 @@ class Handler(SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
-    print(f"Serving {ROOT} at http://127.0.0.1:{PORT}  (AI configured: {bool(os.environ.get('GROQ_API_KEY'))})")
+    log_event("startup", version=APP_VERSION,
+              commit=(os.environ.get("RAILWAY_GIT_COMMIT_SHA", "")[:7] or None),
+              aiConfigured=bool(os.environ.get("GROQ_API_KEY", "").strip()),
+              newsConfigured=bool(os.environ.get("GOOGLE_FACTCHECK_API_KEY", "").strip()
+                                  or os.environ.get("TAVILY_API_KEY", "").strip()))
     server.serve_forever()

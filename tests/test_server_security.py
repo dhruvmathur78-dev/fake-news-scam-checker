@@ -5,7 +5,9 @@ Run: python3 tests/test_server_security.py   (stdlib unittest, no network
 beyond loopback, no API keys needed — keys are explicitly unset so the
 endpoints fall back without calling Groq/Tavily/Google.)
 """
+import contextlib
 import http.client
+import io
 import json
 import os
 import sys
@@ -157,6 +159,73 @@ class HttpSecurity(unittest.TestCase):
             "POST", "/api/ai-explain", body,
             headers={"X-Forwarded-For": "not-an-ip"})
         self.assertEqual(status, 503)  # handled, counted under socket IP
+
+
+class StructuredLogging(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        cls.port = cls.httpd.server_address[1]
+        cls.thread = threading.Thread(target=cls.httpd.serve_forever, daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.httpd.shutdown()
+
+    def setUp(self):
+        server.RATE_LIMITER = server.RateLimiter()
+
+    def request(self, method, path, body=None, headers=None):
+        return HttpSecurity.request(self, method, path, body, headers)
+
+    def test_ip_hash_hides_ip(self):
+        h = server._ip_hash("203.0.113.7")
+        self.assertNotIn("203.0.113.7", h)
+        self.assertEqual(len(h), 12)
+
+    def test_log_event_json_no_content_fields(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            server.log_event("api_result", path="/api/news-check", status=200,
+                             ipHash=server._ip_hash("203.0.113.7"),
+                             text="SECRET CLAIM TEXT", claim="SECRET",
+                             apiKey="SECRETKEY")
+        out = buf.getvalue()
+        rec = json.loads(out)
+        self.assertEqual(rec["event"], "api_result")
+        self.assertNotIn("SECRET", out)
+        self.assertNotIn("203.0.113.7", out)
+
+    def test_blocked_path_log_has_no_query_secret(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            status, _, _ = self.request("GET", "/server.py?key=TOPSECRETVALUE")
+        self.assertEqual(status, 404)
+        self.assertIn("blocked_static", buf.getvalue())
+        self.assertNotIn("TOPSECRETVALUE", buf.getvalue())
+
+    def test_rate_limit_logged_without_message_text(self):
+        body = {"text": "PRIVATE MESSAGE BODY xyz", "lang": "en"}
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            for _ in range(6):
+                self.request("POST", "/api/news-check", body)
+        out = buf.getvalue()
+        self.assertIn("rate_limited", out)
+        self.assertNotIn("PRIVATE MESSAGE", out)
+
+    def test_health_extended_no_secrets(self):
+        status, _, raw = self.request("GET", "/api/health")
+        data = json.loads(raw)
+        self.assertEqual(status, 200)
+        self.assertEqual(data["status"], "ok")
+        self.assertIn("version", data)
+        self.assertGreaterEqual(data["uptimeSeconds"], 0)
+        self.assertEqual(set(data["keysConfigured"]),
+                         {"groq", "googleFactCheck", "tavily"})
+        self.assertTrue(all(isinstance(v, bool)
+                            for v in data["keysConfigured"].values()))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,9 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+  # No pip/npm manifests with real dependencies exist (Python stdlib only,
+  # no package.json), so no pip/npm ecosystem entries — adding them would
+  # only create failing Dependabot jobs.

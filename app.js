@@ -338,7 +338,12 @@
     if (tesseractLoading) return tesseractLoading;
     tesseractLoading = new Promise(function (resolve, reject) {
       var s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+      // Pinned exact version + SRI (Security Phase 2): browser refuses the
+      // script if CDN bytes differ from this hash. Worker/WASM/lang-data
+      // still load from jsdelivr/tessdata per CSP; phone OCR test after deploy.
+      s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+      s.integrity = 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F';
+      s.crossOrigin = 'anonymous';
       s.onload = resolve;
       s.onerror = reject;
       document.head.appendChild(s);
