@@ -75,6 +75,8 @@ test('demo samples score in the expected direction', () => {
 
 test('Hindi/Hinglish claim extraction + localized reasons', () => {
   const claim = N.extractClaim('कल से स्कूल बंद रहेंगे। यह खबर वायरल हो रही है, सबको भेजो।');
+  const viralClaim = N.extractClaim('BREAKING NEWS!!! Kal se Jaipur bandh rahega, sab dukane band rahengi. Forward karo sabko!');
+  assert.ok(viralClaim.includes('Jaipur bandh'), 'claim skips BREAKING headline: ' + viralClaim);
   assert.ok(claim.includes('स्कूल'));
   const r = N.scoreEvidence({
     factChecks: [{ verdict: 'true', publisher: 'Factly', url: 'https://example.org', date: '' }]

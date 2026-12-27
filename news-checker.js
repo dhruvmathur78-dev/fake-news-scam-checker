@@ -98,7 +98,14 @@
     var t = String(text == null ? '' : text).replace(/\s+/g, ' ').trim().slice(0, 2000);
     if (!t) return '';
     var parts = t.split(/(?<=[.!?।])\s+/).filter(function (p) { return p.trim().length >= 15; });
-    var claim = (parts[0] || t).trim();
+    // Skip sensational headline fragments like "BREAKING NEWS!!!" — the claim
+    // is the first substantive sentence after them.
+    var substantive = parts.filter(function (p) {
+      var clean = p.replace(/[!\s]/g, '');
+      return clean.length >= 40 && !/^(breaking|viral|forward|share|alert)/i.test(p.trim());
+    });
+    var claim = (substantive[0] || parts[0] || t).trim()
+      .replace(/^(breaking news|breaking|viral news)\s*[!:\-]\s*/i, '');
     return claim.slice(0, 300);
   }
 
