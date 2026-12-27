@@ -450,7 +450,7 @@
     } else {
       var nv = el('div', 'not-verified');
       nv.appendChild(el('div', 'v-label', nu.notVerified));
-      nv.appendChild(el('p', null, nu.notVerifiedBody));
+      nv.appendChild(el('p', null, state.sourcesChecked ? (nu.notVerifiedCheckedBody || nu.notVerifiedBody) : nu.notVerifiedBody));
       body.appendChild(nv);
       body.appendChild(el('h3', null, nu.preliminary));
       if (!patterns.length) body.appendChild(el('p', 'muted', nu.noSignals));
