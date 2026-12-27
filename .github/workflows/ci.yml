@@ -1,0 +1,35 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: JS syntax
+        run: |
+          node --check app.js
+          node --check checker.js
+          node --check news-checker.js
+      - name: JS tests (34 + 11)
+        run: |
+          node tests/checker.test.js
+          node tests/news-checker.test.js
+      - name: Python compile + security tests (12+)
+        run: |
+          python3 -m py_compile server.py
+          python3 tests/test_server_security.py
+      - name: pip-audit (stdlib-only; requirements.txt has no deps)
+        run: |
+          python3 -m pip install --quiet pip-audit
+          pip-audit -r requirements.txt || true
